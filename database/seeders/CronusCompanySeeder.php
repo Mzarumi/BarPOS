@@ -420,6 +420,7 @@ class CronusCompanySeeder extends Seeder
         $catWines = ItemCategory::withoutGlobalScopes()->create(['company_id' => $company->id, 'code' => 'WINES', 'name' => 'Wines', 'sort_order' => 3]);
         $catSoft = ItemCategory::withoutGlobalScopes()->create(['company_id' => $company->id, 'code' => 'SOFT', 'name' => 'Soft Drinks & Mixers', 'sort_order' => 4]);
         $catFood = ItemCategory::withoutGlobalScopes()->create(['company_id' => $company->id, 'code' => 'FOOD', 'name' => 'Food & Grill', 'sort_order' => 6]);
+        $catRaw = ItemCategory::withoutGlobalScopes()->create(['company_id' => $company->id, 'code' => 'RAW_KITCHEN', 'name' => 'Raw Kitchen Ingredients', 'sort_order' => 7]);
 
         $itemDefs = [
             ['ITM-1001', 'Tusker Lager 500ml', $catBeer, 'BTL', 165, 250, $invBar, $gpBeer, 50],
@@ -498,6 +499,49 @@ class CronusCompanySeeder extends Seeder
                     'code' => '1KG',
                     'qty_per_unit_of_measure' => 2,
                     'selling_price' => 1800,
+                ]);
+            }
+        }
+
+        // Raw Kitchen Ingredients (Store / Recipe Only — hidden from POS Terminal!)
+        $rawDefs = [
+            ['RAW-1001', 'Maize Flour (Unga)', 'KG', 95, 24, 'BALE-24KG', 24],
+            ['RAW-1002', 'Vegetable Cooking Oil', 'LTR', 260, 10, 'JERRY-20L', 20],
+            ['RAW-1003', 'Raw Goat Meat (Mbuzi)', 'KG', 680, 10, null, null],
+        ];
+        foreach ($rawDefs as [$no, $name, $uom, $cost, $reorder, $packCode, $packQty]) {
+            $raw = Item::withoutGlobalScopes()->create([
+                'company_id' => $company->id,
+                'no' => $no,
+                'name' => $name,
+                'item_category_id' => $catRaw->id,
+                'item_type' => 'inventory',
+                'base_unit_of_measure' => $uom,
+                'costing_method' => 'fifo',
+                'unit_cost' => $cost,
+                'unit_price' => 0,
+                'inventory_posting_group_id' => $invKitchen->id,
+                'gen_prod_posting_group_id' => $gpFood->id,
+                'vat_prod_posting_group_id' => $vp16->id,
+                'reorder_point' => $reorder,
+                'is_pos_visible' => false,
+            ]);
+            $items[$no] = $raw;
+
+            ItemUnitOfMeasure::withoutGlobalScopes()->create([
+                'company_id' => $company->id,
+                'item_id' => $raw->id,
+                'code' => $uom,
+                'qty_per_unit_of_measure' => 1,
+                'selling_price' => 0,
+            ]);
+            if ($packCode && $packQty) {
+                ItemUnitOfMeasure::withoutGlobalScopes()->create([
+                    'company_id' => $company->id,
+                    'item_id' => $raw->id,
+                    'code' => $packCode,
+                    'qty_per_unit_of_measure' => $packQty,
+                    'selling_price' => 0,
                 ]);
             }
         }
@@ -618,6 +662,9 @@ class CronusCompanySeeder extends Seeder
                 ['ITM-6006', 30, 500, $vendFood, 'PI-00004'],
                 ['ITM-6007', 35, 480, $vendFood, 'PI-00004'],
                 ['ITM-6008', 45, 180, $vendFood, 'PI-00004'],
+                ['RAW-1001', 48, 95, $vendFood, 'PI-00004'],
+                ['RAW-1002', 20, 260, $vendFood, 'PI-00004'],
+                ['RAW-1003', 25, 680, $vendFood, 'PI-00004'],
             ];
 
             foreach ($purchases as [$itemNo, $qty, $cost, $vendor, $docNo]) {

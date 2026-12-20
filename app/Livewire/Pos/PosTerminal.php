@@ -326,7 +326,11 @@ class PosTerminal extends Component
         return view('livewire.pos.pos-terminal', [
             'company' => $company,
             'activeShift' => $activeShift,
-            'categories' => ItemCategory::withoutGlobalScopes()->where('company_id', $company->id)->orderBy('sort_order')->get(),
+            'categories' => ItemCategory::withoutGlobalScopes()
+                ->where('company_id', $company->id)
+                ->whereIn('id', Item::withoutGlobalScopes()->where('company_id', $company->id)->where('is_pos_visible', true)->where('blocked', false)->select('item_category_id'))
+                ->orderBy('sort_order')
+                ->get(),
             'items' => $items,
             'tables' => PosTable::withoutGlobalScopes()->where('company_id', $company->id)->where('is_active', true)->orderBy('code')->get(),
             'locations' => Location::withoutGlobalScopes()->where('company_id', $company->id)->orderBy('code')->get(),

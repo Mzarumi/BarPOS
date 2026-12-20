@@ -448,7 +448,35 @@ class ItemPostingService
                     'dimension_set_id' => $dimSetId,
                     'allow_indirect' => true,
                 ];
-            } elseif (in_array($entryType, ['negative_adjmt', 'consumption'], true)) {
+            } elseif ($entryType === 'consumption') {
+                $cogsAccountId = $genSetup->cogs_account_id ?? $genSetup->inventory_adjmt_account_id;
+                if (! $cogsAccountId) {
+                    throw new AccountingException('General Posting Setup is missing COGS / Inventory Adjustment Account.');
+                }
+
+                $consumeDesc = "Kitchen consumption: {$item->name} ({$ve->document_no})";
+
+                $glLines[] = [
+                    'gl_account_id' => $cogsAccountId,
+                    'description' => $consumeDesc,
+                    'debit_amount' => $absCost,
+                    'credit_amount' => '0',
+                    'source_type' => 'item',
+                    'source_no' => $item->no,
+                    'dimension_set_id' => $dimSetId,
+                    'allow_indirect' => true,
+                ];
+                $glLines[] = [
+                    'gl_account_id' => $invSetup->inventory_account_id,
+                    'description' => $consumeDesc,
+                    'debit_amount' => '0',
+                    'credit_amount' => $absCost,
+                    'source_type' => 'item',
+                    'source_no' => $item->no,
+                    'dimension_set_id' => $dimSetId,
+                    'allow_indirect' => true,
+                ];
+            } elseif ($entryType === 'negative_adjmt') {
                 $adjAccountId = $genSetup->inventory_adjmt_account_id;
                 if (! $adjAccountId) {
                     throw new AccountingException('General Posting Setup is missing Inventory Adjustment Account.');
