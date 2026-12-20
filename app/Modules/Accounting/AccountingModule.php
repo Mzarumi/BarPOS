@@ -15,7 +15,7 @@ class AccountingModule implements PosModuleContract
 
     public function name(): string
     {
-        return 'Business Central Accounting';
+        return 'ERP Accounting';
     }
 
     public function permissions(): array
@@ -65,6 +65,11 @@ class AccountingModule implements PosModuleContract
             ['code' => 'accounting.reports.income_statement', 'name' => 'Income Statement (P&L)', 'parent' => 'accounting.reports', 'node_type' => 'action'],
             ['code' => 'accounting.reports.balance_sheet', 'name' => 'Balance Sheet', 'parent' => 'accounting.reports', 'node_type' => 'action'],
             ['code' => 'accounting.reports.vat_return', 'name' => 'VAT Ledger & Return', 'parent' => 'accounting.reports', 'node_type' => 'action'],
+
+            ['code' => 'accounting.expenses', 'name' => 'Petty Cash & Market Expenses', 'parent' => 'accounting', 'node_type' => 'submodule'],
+            ['code' => 'accounting.expenses.view', 'name' => 'View Expense Vouchers', 'parent' => 'accounting.expenses', 'node_type' => 'action'],
+            ['code' => 'accounting.expenses.create', 'name' => 'Record & Post Expense Voucher', 'parent' => 'accounting.expenses', 'node_type' => 'action', 'constraint_schema' => ['max_amount' => 'number']],
+            ['code' => 'accounting.expenses.reverse', 'name' => 'Reverse Expense Voucher', 'parent' => 'accounting.expenses', 'node_type' => 'action'],
         ];
     }
 

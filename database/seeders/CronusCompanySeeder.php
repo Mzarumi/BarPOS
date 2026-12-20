@@ -25,6 +25,7 @@ use App\Modules\Accounting\Models\VatProdPostingGroup;
 use App\Modules\Accounting\Models\Vendor;
 use App\Modules\Accounting\Models\VendorPostingGroup;
 use App\Modules\Accounting\Services\DimensionSetService;
+use App\Modules\Accounting\Services\ExpenseVoucherService;
 use App\Modules\Accounting\Services\GlPostingService;
 use App\Modules\Company\Models\Company;
 use App\Modules\Company\Services\CompanyContext;
@@ -131,6 +132,8 @@ class CronusCompanySeeder extends Seeder
         $grant($managerRole, 'reporting.dashboard.view');
         $grant($managerRole, 'reporting.qa.ask');
         $grant($managerRole, 'accounting.coa.view');
+        $grant($managerRole, 'accounting.expenses.view');
+        $grant($managerRole, 'accounting.expenses.create');
 
         // SUPERVISOR
         $grant($supervisorRole, 'pos');
@@ -140,6 +143,8 @@ class CronusCompanySeeder extends Seeder
         $grant($supervisorRole, 'inventory.adjustments.wastage');
         $grant($supervisorRole, 'reporting.dashboard.view');
         $grant($supervisorRole, 'reporting.dashboard.profit_margins', 'deny');
+        $grant($supervisorRole, 'accounting.expenses.view');
+        $grant($supervisorRole, 'accounting.expenses.create', 'allow', ['max_amount' => 10000]);
 
         // CASHIER (blind shift count demonstrated via leaf deny!)
         $grant($cashierRole, 'pos.terminal.access');
@@ -185,6 +190,7 @@ class CronusCompanySeeder extends Seeder
         $this->createNoSeries($company, 'SHF', 'Cashier Shifts', 'SHF-');
         $this->createNoSeries($company, 'CUST', 'Customers', 'C-');
         $this->createNoSeries($company, 'VEND', 'Vendors', 'V-');
+        $this->createNoSeries($company, 'EXP', 'Expense Vouchers', 'EXP-');
 
         // Accounting Periods (Full 2026 fiscal year)
         $year = (int) Carbon::today()->year;
@@ -288,7 +294,8 @@ class CronusCompanySeeder extends Seeder
             ['6140', 'Cash Till Over / Short Variance', 'income_statement', 'expense', 'posting', null, 1, true],
             ['6150', 'Licenses & Regulatory Fees', 'income_statement', 'expense', 'posting', null, 1, true],
             ['6160', 'Cleaning, Security & General', 'income_statement', 'expense', 'posting', null, 1, true],
-            ['6999', 'TOTAL OPERATING EXPENSES', 'income_statement', 'expense', 'total', '6110..6160', 0, false],
+            ['6170', 'Kitchen Gas, Charcoal & Consumables', 'income_statement', 'expense', 'posting', null, 1, true],
+            ['6999', 'TOTAL OPERATING EXPENSES', 'income_statement', 'expense', 'total', '6110..6170', 0, false],
         ];
 
         $gl = [];
@@ -807,6 +814,32 @@ class CronusCompanySeeder extends Seeder
                 'vat_percent' => 16,
             ],
         ], $admin);
+
+        // Sample Posted Petty Cash / Kitchen Market Expense Vouchers
+        $expenseService = app(ExpenseVoucherService::class);
+        app(CompanyContext::class)->forCompany($company, function () use ($company, $admin, $expenseService, $gl, $tillCash, $mpesaTill): void {
+            $expenseService->recordAndPost($company, [
+                'posting_date' => Carbon::today()->subDays(3)->toDateString(),
+                'category' => 'kitchen_gas',
+                'payee' => 'TotalEnergies & Grill Charcoal Supply',
+                'description' => 'LPG Cooking Gas 13kg Refill & Charcoal Sack',
+                'expense_gl_account_id' => $gl['6170']->id,
+                'bank_account_id' => $tillCash->id,
+                'amount' => 4200,
+                'reference_no' => 'GAS-RCP-104',
+            ], $admin);
+
+            $expenseService->recordAndPost($company, [
+                'posting_date' => Carbon::today()->subDays(2)->toDateString(),
+                'category' => 'kitchen_market',
+                'payee' => 'Wakulima Fresh Market',
+                'description' => 'Fresh Market Run — Tomatoes, Onions, Dhania & Spices',
+                'expense_gl_account_id' => $gl['6170']->id,
+                'bank_account_id' => $mpesaTill->id,
+                'amount' => 1850,
+                'reference_no' => 'MPX-MKT-01',
+            ], $admin);
+        });
     }
 
     private function upsertUser(string $name, string $email): User

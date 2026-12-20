@@ -5,6 +5,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CompanySwitchController;
 use App\Http\Controllers\PosReceiptController;
 use App\Livewire\Accounting\ChartOfAccounts;
+use App\Livewire\Accounting\ExpenseVouchers;
 use App\Livewire\Accounting\FinancialStatements;
 use App\Livewire\Accounting\GeneralJournal;
 use App\Livewire\Accounting\GlEntriesViewer;
@@ -68,6 +69,10 @@ Route::middleware(['auth', 'company'])->group(function (): void {
     Route::get('/accounting/statements', FinancialStatements::class)
         ->middleware('perm:accounting.reports.trial_balance')
         ->name('accounting.statements');
+
+    Route::get('/accounting/expenses', ExpenseVouchers::class)
+        ->middleware('perm:accounting.expenses.view')
+        ->name('accounting.expenses');
 
     Route::get('/inventory/ledger', ItemLedgerViewer::class)
         ->middleware('perm:inventory.items.view')

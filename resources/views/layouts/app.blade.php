@@ -67,10 +67,18 @@
                 </div>
             </div>
 
-            @if($user && $activeCompany && ($user->hasPermission('accounting.coa.view') || $user->hasPermission('accounting.gl.entries.view') || $user->hasPermission('accounting.gl.journals.view') || $user->hasPermission('accounting.posting_groups.view') || $user->hasPermission('accounting.reports.trial_balance')))
+            @if($user && $activeCompany && ($user->hasPermission('accounting.coa.view') || $user->hasPermission('accounting.expenses.view') || $user->hasPermission('accounting.gl.entries.view') || $user->hasPermission('accounting.gl.journals.view') || $user->hasPermission('accounting.posting_groups.view') || $user->hasPermission('accounting.reports.trial_balance')))
             <div>
                 <div class="px-3 mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">ERP Accounting</div>
                 <div class="space-y-1">
+                    @perm('accounting.expenses.view')
+                    <a href="{{ route('accounting.expenses') }}"
+                       class="flex items-center gap-3 px-3 py-2 rounded-lg transition {{ request()->routeIs('accounting.expenses') ? 'bg-emerald-600/20 text-emerald-300 font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                        Petty Cash &amp; Expenses
+                    </a>
+                    @endperm
+
                     @perm('accounting.coa.view')
                     <a href="{{ route('accounting.coa') }}"
                        class="flex items-center gap-3 px-3 py-2 rounded-lg transition {{ request()->routeIs('accounting.coa') ? 'bg-emerald-600/20 text-emerald-300 font-medium' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">

@@ -15,6 +15,11 @@ use Illuminate\Support\Facades\DB;
 
 class PermissionResolver
 {
+    public function isSuper(User $user, Company $company): bool
+    {
+        return (bool) $this->userPermissionProfile($user, $company)['is_super'];
+    }
+
     public function can(User $user, Company $company, string $permissionCode): bool
     {
         $profile = $this->userPermissionProfile($user, $company);
