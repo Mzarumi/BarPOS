@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+@source '../../app/Livewire/**/*.php';
+
+@theme {
+    --font-sans: 'Inter', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+/* Global zero-latency top progress bar */
+#global-progress-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(90deg, #10b981, #0ea5e9, #10b981);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.55);
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+#global-progress-bar.is-active {
+    opacity: 1;
+}
+
+/* Subtle tactile press feedback on buttons */
+button:not(:disabled):active {
+    transform: scale(0.985);
+}
+
+/* Crisp pure-CSS inline spinner on active loading buttons */
+@keyframes barpos-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+button[data-loading],
+button.is-loading,
+a.is-loading {
+    opacity: 0.82;
+    cursor: wait;
+    pointer-events: none;
+}
+
+button.is-loading::before,
+a.is-loading::before {
+    content: '';
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.4em;
+    vertical-align: -0.1em;
+    border-radius: 9999px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    animation: barpos-spin 550ms linear infinite;
+}
