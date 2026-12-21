@@ -1,11 +1,4 @@
-<div class="space-y-5 max-w-5xl mx-auto"
-     x-data="qaChartViewer(@js([
-        'currency' => $company->currency_code,
-        'chartType' => $answer['chart_type'] ?? 'none',
-        'chartData' => $answer['chart_data'] ?? [],
-     ]))"
-     x-init="renderChart()"
-     @qa-answered.window="update($event.detail.payload)">
+<div class="space-y-5 max-w-5xl mx-auto">
 
     <div>
         <div class="flex items-center gap-2">
@@ -58,7 +51,14 @@
             </div>
 
             @if($answer['chart_type'] !== 'none')
-                <div class="p-4 sm:p-6 border-b border-slate-100">
+                <div class="p-4 sm:p-6 border-b border-slate-100"
+                     wire:key="qa-chart-{{ md5(json_encode($answer)) }}"
+                     x-data="qaInlineChart(@js([
+                         'currency' => $company->currency_code,
+                         'chartType' => $answer['chart_type'],
+                         'chartData' => $answer['chart_data'],
+                     ]))"
+                     x-init="$nextTick(() => renderChart())">
                     <div wire:ignore x-ref="qaChart" class="min-h-[260px]"></div>
                 </div>
             @endif
@@ -119,25 +119,23 @@
 </div>
 
 <script>
-    function qaChartViewer(initial) {
+    window._qaActiveChart = window._qaActiveChart || null;
+
+    function qaInlineChart(payload) {
         return {
-            payload: initial,
-            chart: null,
-            update(next) {
-                this.payload = next;
-                this.$nextTick(() => this.renderChart());
-            },
+            payload,
             renderChart() {
-                if (this.chart) {
-                    try { this.chart.destroy(); } catch (e) {}
-                    this.chart = null;
+                if (window._qaActiveChart) {
+                    try { window._qaActiveChart.destroy(); } catch (e) {}
+                    window._qaActiveChart = null;
                 }
-                if (!window.ApexCharts || !this.$refs.qaChart || this.payload.chartType === 'none') return;
+                if (!window.ApexCharts || !this.$refs.qaChart || !this.payload || this.payload.chartType === 'none') return;
+                this.$refs.qaChart.innerHTML = '';
                 const d = this.payload.chartData || {};
                 const cur = this.payload.currency || 'KES';
 
                 let opts = {
-                    chart: { type: this.payload.chartType, height: 270, toolbar: { show: false }, fontFamily: 'inherit' },
+                    chart: { type: this.payload.chartType, height: 270, toolbar: { show: false }, fontFamily: 'inherit', animations: { enabled: false } },
                     dataLabels: { enabled: false },
                 };
 
@@ -148,7 +146,7 @@
                     opts.legend = { position: 'bottom' };
                     opts.tooltip = { y: { formatter: (v) => cur + ' ' + Number(v).toLocaleString() } };
                 } else {
-                    opts.xaxis = { categories: d.labels || [], labels: { style: { fontSize: '11px' } } };
+                    opts.xaxis = { categories: d.labels || [], labels: { style: { fontSize: '10px' }, rotate: -25 } };
                     opts.series = d.series || [];
                     opts.colors = ['#059669', '#0284c7', '#7c3aed'];
                     if (this.payload.chartType === 'bar') {
@@ -160,8 +158,8 @@
                     }
                 }
 
-                this.chart = new ApexCharts(this.$refs.qaChart, opts);
-                this.chart.render();
+                window._qaActiveChart = new ApexCharts(this.$refs.qaChart, opts);
+                window._qaActiveChart.render();
             },
         };
     }

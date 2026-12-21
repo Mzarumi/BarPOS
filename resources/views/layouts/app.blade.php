@@ -2,8 +2,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-slate-50">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @include('partials.pwa-head')
     <title>{{ $title ?? 'BarPOS ERP' }} · {{ app(\App\Modules\Company\Services\CompanyContext::class)->current()?->name ?? 'BarPOS' }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
@@ -327,7 +328,7 @@
 </div>
 
 <!-- Mobile Bottom Navigation Bar -->
-<nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex items-center justify-around h-16 px-1 text-[10px] font-semibold text-slate-500 shadow-lg">
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex items-center justify-around min-h-16 px-1 pb-[env(safe-area-inset-bottom)] text-[10px] font-semibold text-slate-500 shadow-lg">
     <a href="{{ route('dashboard') }}" class="flex flex-col items-center justify-center gap-0.5 flex-1 h-full {{ request()->routeIs('dashboard') ? 'text-emerald-700' : '' }}">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6"/></svg>
         Home
@@ -355,6 +356,8 @@
         Menu
     </button>
 </nav>
+
+@include('partials.pwa-install-banner')
 
 @livewireScripts
 </body>

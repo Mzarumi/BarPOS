@@ -132,3 +132,94 @@ function initGlobalLoadingFeedback() {
 }
 
 initGlobalLoadingFeedback();
+
+function initPwa() {
+    if ('serviceWorker' in navigator && (window.isSecureContext || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js', { scope: '/' })
+                .then((registration) => {
+                    if (registration.waiting) {
+                        registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    }
+                    registration.addEventListener('updatefound', () => {
+                        const newWorker = registration.installing;
+                        if (!newWorker) return;
+                        newWorker.addEventListener('statechange', () => {
+                            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                newWorker.postMessage({ type: 'SKIP_WAITING' });
+                            }
+                        });
+                    });
+                })
+                .catch((err) => console.warn('BarPOS SW registration skipped:', err));
+        });
+    }
+
+    const banner = document.getElementById('pwa-install-banner');
+    const installBtn = document.getElementById('pwa-install-btn');
+    const dismissBtn = document.getElementById('pwa-install-dismiss');
+    const closeBtn = document.getElementById('pwa-install-close');
+    const descEl = document.getElementById('pwa-install-desc');
+    if (!banner || !installBtn) return;
+
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isStandalone) return;
+
+    const DISMISS_KEY = 'barpos_pwa_dismissed_at';
+    const isRecentlyDismissed = () => {
+        const ts = Number(localStorage.getItem(DISMISS_KEY) || 0);
+        return ts > 0 && (Date.now() - ts) < 1000 * 60 * 60 * 24;
+    };
+
+    const hideBanner = (remember = false) => {
+        banner.classList.add('hidden');
+        if (remember) {
+            try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+        }
+    };
+
+    if (dismissBtn) dismissBtn.addEventListener('click', () => hideBanner(true));
+    if (closeBtn) closeBtn.addEventListener('click', () => hideBanner(true));
+
+    let deferredPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredPrompt = event;
+        if (!isRecentlyDismissed()) {
+            banner.classList.remove('hidden');
+        }
+    });
+
+    installBtn.addEventListener('click', async () => {
+        if (!deferredPrompt) {
+            hideBanner(true);
+            return;
+        }
+        deferredPrompt.prompt();
+        try {
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') {
+                hideBanner(true);
+            }
+        } catch (e) {}
+        deferredPrompt = null;
+    });
+
+    window.addEventListener('appinstalled', () => {
+        hideBanner(true);
+        deferredPrompt = null;
+    });
+
+    // iOS Safari manual "Add to Home Screen" hint (no beforeinstallprompt event on iOS)
+    const ua = window.navigator.userAgent;
+    const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+    const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+    if (isIos && isSafari && !isRecentlyDismissed() && descEl) {
+        descEl.textContent = 'Tap the Share button in Safari, then choose "Add to Home Screen".';
+        installBtn.textContent = 'Got it';
+        banner.classList.remove('hidden');
+    }
+}
+
+initPwa();
