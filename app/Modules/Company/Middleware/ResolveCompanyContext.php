@@ -43,6 +43,8 @@ class ResolveCompanyContext
 
             if ($company) {
                 $request->session()->put('active_company_id', $company->id);
+            } elseif (! $request->is('login', 'logout', 'up') && ! $request->routeIs('login', 'logout')) {
+                abort(403, 'Your account or assigned company is currently suspended or inactive.');
             }
         } else {
             $company = Company::query()->where('code', 'CRONUS')->first();

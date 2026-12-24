@@ -31,10 +31,76 @@ class UserRoleManager extends Component
 
     public ?string $feedback = null;
 
+    public ?string $errorMessage = null;
+
+    public bool $showPasswordModal = false;
+
+    public ?int $passwordUserId = null;
+
+    public string $passwordUserEmail = '';
+
+    public string $resetPasswordValue = '';
+
     public function openCreateModal(): void
     {
-        $this->reset(['name', 'email', 'password', 'initialRoleId']);
+        $this->reset(['name', 'email', 'password', 'initialRoleId', 'errorMessage']);
         $this->showCreateModal = true;
+    }
+
+    public function openPasswordModal(int $userId, CompanyContext $companyContext): void
+    {
+        abort_unless(auth()->user()->hasPermission('security.users.edit'), 403);
+        $this->reset(['resetPasswordValue', 'errorMessage']);
+        $company = $companyContext->current();
+        $user = $company->users()->where('users.id', $userId)->firstOrFail();
+
+        $this->passwordUserId = $user->id;
+        $this->passwordUserEmail = $user->email;
+        $this->showPasswordModal = true;
+    }
+
+    public function saveResetPassword(CompanyContext $companyContext): void
+    {
+        abort_unless(auth()->user()->hasPermission('security.users.edit'), 403);
+        $this->errorMessage = null;
+
+        $this->validate([
+            'resetPasswordValue' => ['required', 'string', 'min:8'],
+        ]);
+
+        $company = $companyContext->current();
+        $user = $company->users()->where('users.id', $this->passwordUserId)->firstOrFail();
+        $user->update(['password' => Hash::make($this->resetPasswordValue)]);
+
+        $this->showPasswordModal = false;
+        $this->reset(['passwordUserId', 'passwordUserEmail', 'resetPasswordValue']);
+        $this->feedback = "Updated password for [{$user->email}].";
+    }
+
+    public function toggleUserActive(int $userId, CompanyContext $companyContext, PermissionResolver $resolver): void
+    {
+        abort_unless(auth()->user()->hasPermission('security.users.edit'), 403);
+        $this->errorMessage = null;
+
+        if ($userId === auth()->id()) {
+            $this->errorMessage = 'You cannot suspend your own signed-in user account.';
+
+            return;
+        }
+
+        $company = $companyContext->current();
+        $user = $company->users()->where('users.id', $userId)->firstOrFail();
+        $nextActive = ! (bool) $user->pivot->is_active;
+
+        DB::table('company_user')
+            ->where('company_id', $company->id)
+            ->where('user_id', $user->id)
+            ->update(['is_active' => $nextActive, 'updated_at' => now()]);
+
+        $resolver->forgetUserCache($company->id, $user->id);
+        $this->feedback = $nextActive
+            ? "Reactivated [{$user->email}] in {$company->name}."
+            : "Suspended [{$user->email}] from accessing {$company->name}.";
     }
 
     public function createUser(CompanyContext $companyContext, PermissionResolver $resolver): void
@@ -83,6 +149,7 @@ class UserRoleManager extends Component
     public function toggleRole(int $userId, int $roleId, CompanyContext $companyContext, PermissionResolver $resolver): void
     {
         abort_unless(auth()->user()->hasPermission('security.users.assign_roles'), 403);
+        $this->errorMessage = null;
 
         $company = $companyContext->current();
         $exists = DB::table('company_user_roles')

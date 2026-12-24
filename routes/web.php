@@ -40,6 +40,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::middleware(['auth', 'company'])->group(function (): void {
     Route::get('/', ExecutiveOverview::class)->name('dashboard');
     Route::post('/company/switch/{company}', CompanySwitchController::class)->name('company.switch');
+    Route::post('/account/password', [AuthController::class, 'updatePassword'])->name('account.password.update');
 
     Route::get('/companies', CompanyManager::class)
         ->middleware('perm:company.list')

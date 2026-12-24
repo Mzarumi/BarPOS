@@ -45,6 +45,8 @@ class CompanyManager extends Component
 
     public ?string $feedback = null;
 
+    public ?string $errorMessage = null;
+
     public function openCreateModal(): void
     {
         $this->reset(['newCode', 'newName', 'newTaxPin']);
@@ -129,13 +131,43 @@ class CompanyManager extends Component
         $this->feedback = "Copied [{$source->code}] → [{$copy->code} - {$copy->name}] ({$modeLabel}).";
     }
 
+    public function toggleCompanyActive(int $companyId, CompanyContext $companyContext): void
+    {
+        abort_unless(auth()->user()->hasPermission('company.deactivate'), 403);
+        $this->errorMessage = null;
+
+        $target = auth()->user()
+            ->companies()
+            ->wherePivot('is_active', true)
+            ->where('companies.id', $companyId)
+            ->firstOrFail();
+
+        if ($target->is_demo) {
+            $this->errorMessage = 'The CRONUS demo company cannot be frozen.';
+
+            return;
+        }
+
+        if ($target->id === $companyContext->id()) {
+            $this->errorMessage = "Switch to another company before freezing [{$target->code}].";
+
+            return;
+        }
+
+        $next = ! (bool) $target->is_active;
+        $target->update(['is_active' => $next]);
+
+        $this->feedback = $next
+            ? "Reactivated company [{$target->code} - {$target->name}]."
+            : "Froze company [{$target->code} - {$target->name}]. Assigned users are blocked from signing in or switching to it.";
+    }
+
     public function render(CompanyContext $companyContext): View
     {
         $active = $companyContext->current();
         $companies = auth()->user()
             ->companies()
             ->wherePivot('is_active', true)
-            ->where('companies.is_active', true)
             ->with('copiedFrom')
             ->orderByDesc('is_demo')
             ->orderBy('name')

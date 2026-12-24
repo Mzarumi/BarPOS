@@ -16,6 +16,11 @@
             {{ $feedback }}
         </div>
     @endif
+    @if($errorMessage)
+        <div class="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+            {{ $errorMessage }}
+        </div>
+    @endif
 
     <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
@@ -24,14 +29,25 @@
                     <tr>
                         <th class="px-4 py-3 text-left">User</th>
                         <th class="px-4 py-3 text-left">Assigned Roles (click to toggle)</th>
+                        @perm('security.users.edit')
+                        <th class="px-4 py-3 text-right">Security Actions</th>
+                        @endperm
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @foreach($users as $u)
-                        @php $uRoleIds = $assignments[$u->id] ?? []; @endphp
-                        <tr>
+                        @php
+                            $uRoleIds = $assignments[$u->id] ?? [];
+                            $isActive = (bool) ($u->pivot->is_active ?? true);
+                        @endphp
+                        <tr class="{{ $isActive ? '' : 'bg-rose-50/40' }}">
                             <td class="px-4 py-3 align-top">
-                                <div class="font-semibold text-slate-900">{{ $u->name }}</div>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-semibold text-slate-900">{{ $u->name }}</span>
+                                    @if(! $isActive)
+                                        <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold uppercase">Suspended</span>
+                                    @endif
+                                </div>
                                 <div class="text-xs text-slate-500 font-mono">{{ $u->email }}</div>
                             </td>
                             <td class="px-4 py-3">
@@ -45,12 +61,49 @@
                                     @endforeach
                                 </div>
                             </td>
+                            @perm('security.users.edit')
+                            <td class="px-4 py-3 align-top text-right whitespace-nowrap space-x-1.5">
+                                <button type="button" wire:click="openPasswordModal({{ $u->id }})"
+                                        class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+                                    Reset Password
+                                </button>
+                                @if($u->id !== auth()->id())
+                                    <button type="button" wire:click="toggleUserActive({{ $u->id }})"
+                                            class="px-2.5 py-1 rounded-lg border text-xs font-semibold {{ $isActive ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' }}">
+                                        {{ $isActive ? 'Suspend' : 'Activate' }}
+                                    </button>
+                                @endif
+                            </td>
+                            @endperm
                         </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
     </div>
+
+    @if($showPasswordModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
+                    <h3 class="font-bold text-sm">Reset User Password</h3>
+                    <button wire:click="$set('showPasswordModal', false)" class="text-slate-400 hover:text-white">✕</button>
+                </div>
+                <form wire:submit="saveResetPassword" class="p-6 space-y-4 text-sm">
+                    <div class="text-xs text-slate-500">Setting a new password for <span class="font-mono font-semibold text-slate-800">{{ $passwordUserEmail }}</span>.</div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (min 8 characters)</label>
+                        <input wire:model="resetPasswordValue" type="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                        @error('resetPasswordValue') <div class="text-xs text-rose-600 mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" wire:click="$set('showPasswordModal', false)" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700">Cancel</button>
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-700">Save Password</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 
     @if($showCreateModal)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">

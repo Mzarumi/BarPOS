@@ -20,10 +20,15 @@
             {{ $feedback }}
         </div>
     @endif
+    @if($errorMessage)
+        <div class="px-4 py-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+            {{ $errorMessage }}
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         @foreach($companies as $comp)
-            <div class="bg-white rounded-xl border {{ $comp->id === $activeCompany?->id ? 'border-emerald-500 ring-1 ring-emerald-200' : 'border-slate-200' }} p-5 shadow-xs flex flex-col justify-between gap-4">
+            <div class="bg-white rounded-xl border {{ $comp->id === $activeCompany?->id ? 'border-emerald-500 ring-1 ring-emerald-200' : (! $comp->is_active ? 'border-rose-200 bg-rose-50/20' : 'border-slate-200') }} p-5 shadow-xs flex flex-col justify-between gap-4">
                 <div>
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -34,6 +39,8 @@
                                 @endif
                                 @if($comp->id === $activeCompany?->id)
                                     <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Active</span>
+                                @elseif(! $comp->is_active)
+                                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-rose-100 text-rose-800">Frozen</span>
                                 @endif
                             </div>
                             <h3 class="mt-2 text-base font-bold text-slate-900">{{ $comp->name }}</h3>
@@ -49,9 +56,11 @@
                     </div>
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
                     @if($comp->id === $activeCompany?->id)
                         <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500">Current</span>
+                    @elseif(! $comp->is_active)
+                        <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-700">Frozen</span>
                     @elseif(auth()->user()->hasPermission('company.switch'))
                         <form method="POST" action="{{ route('company.switch', $comp) }}">
                             @csrf
@@ -63,12 +72,23 @@
                         <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-400">Locked</span>
                     @endif
 
-                    @perm('company.copy')
-                    <button wire:click="openCopyModal({{ $comp->id }})"
-                            class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-600 text-emerald-700 hover:bg-emerald-50">
-                        Copy Company
-                    </button>
-                    @endperm
+                    <div class="flex items-center gap-1.5">
+                        @if(! $comp->is_demo && $comp->id !== $activeCompany?->id)
+                            @perm('company.deactivate')
+                            <button type="button" wire:click="toggleCompanyActive({{ $comp->id }})"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border {{ $comp->is_active ? 'border-rose-200 text-rose-700 hover:bg-rose-50' : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50' }}">
+                                {{ $comp->is_active ? 'Freeze' : 'Reactivate' }}
+                            </button>
+                            @endperm
+                        @endif
+
+                        @perm('company.copy')
+                        <button wire:click="openCopyModal({{ $comp->id }})"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-600 text-emerald-700 hover:bg-emerald-50">
+                            Copy Company
+                        </button>
+                        @endperm
+                    </div>
                 </div>
             </div>
         @endforeach

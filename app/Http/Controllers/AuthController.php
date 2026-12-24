@@ -8,14 +8,26 @@ use App\Modules\Company\Models\Company;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function showLogin(): View|RedirectResponse
+    public function showLogin(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            $hasActiveCompany = Auth::user()->companies()
+                ->wherePivot('is_active', true)
+                ->where('companies.is_active', true)
+                ->exists();
+
+            if ($hasActiveCompany) {
+                return redirect()->route('dashboard');
+            }
+
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
         }
 
         return view('auth.login', [
@@ -46,9 +58,17 @@ class AuthController extends Controller
             ->orderBy('companies.id')
             ->first();
 
-        if ($defaultCompany) {
-            $request->session()->put('active_company_id', $defaultCompany->id);
+        if (! $defaultCompany) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()
+                ->withErrors(['email' => 'Your account or assigned company is currently suspended. Contact your administrator.'])
+                ->onlyInput('email');
         }
+
+        $request->session()->put('active_company_id', $defaultCompany->id);
 
         return redirect()->intended(route('dashboard'));
     }
@@ -60,5 +80,19 @@ class AuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $request->user()->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return back()->with('status', 'Your password has been updated.');
     }
 }

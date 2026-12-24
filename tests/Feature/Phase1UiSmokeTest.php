@@ -171,4 +171,129 @@ class Phase1UiSmokeTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('active_company_id', $companyY->id);
     }
+
+    public function test_security_password_reset_user_suspension_and_company_freeze_lifecycle(): void
+    {
+        $owner = User::create([
+            'name' => 'Tenant Owner',
+            'email' => 'tenant-owner@example.test',
+            'password' => Hash::make('InitPass123!'),
+        ]);
+        $staff = User::create([
+            'name' => 'Tenant Staff',
+            'email' => 'tenant-staff@example.test',
+            'password' => Hash::make('StaffPass123!'),
+        ]);
+
+        $tenantCompany = app(CompanyCopyService::class)->createBlank([
+            'code' => 'CLIENT01',
+            'name' => 'Client One Lounge',
+        ], $owner);
+
+        $tenantCompany->users()->attach($staff->id, ['is_active' => true]);
+
+        // 1. Signed-in user can change their own password (requires valid current password)
+        $this->actingAs($staff)
+            ->withSession(['active_company_id' => $tenantCompany->id])
+            ->post(route('account.password.update'), [
+                'current_password' => 'WrongCurrent123!',
+                'password' => 'StaffUpdated123!',
+                'password_confirmation' => 'StaffUpdated123!',
+            ])
+            ->assertSessionHasErrors('current_password');
+
+        $this->actingAs($staff)
+            ->withSession(['active_company_id' => $tenantCompany->id])
+            ->post(route('account.password.update'), [
+                'current_password' => 'StaffPass123!',
+                'password' => 'StaffUpdated123!',
+                'password_confirmation' => 'StaffUpdated123!',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('StaffUpdated123!', $staff->fresh()->password));
+
+        // 2. Company admin can reset another user's password and suspend/reactivate them
+        session(['active_company_id' => $tenantCompany->id]);
+        $this->actingAs($owner)->withSession(['active_company_id' => $tenantCompany->id])
+            ->get('/security/users')
+            ->assertOk();
+
+        \Livewire\Livewire::test(\App\Livewire\Security\UserRoleManager::class)
+            ->call('openPasswordModal', $staff->id)
+            ->set('resetPasswordValue', 'AdminReset999!')
+            ->call('saveResetPassword')
+            ->assertOk()
+            ->assertSet('showPasswordModal', false);
+
+        $this->assertTrue(Hash::check('AdminReset999!', $staff->fresh()->password));
+
+        \Livewire\Livewire::test(\App\Livewire\Security\UserRoleManager::class)
+            ->call('toggleUserActive', $staff->id)
+            ->assertOk();
+
+        $this->assertFalse((bool) DB::table('company_user')
+            ->where('company_id', $tenantCompany->id)
+            ->where('user_id', $staff->id)
+            ->value('is_active'));
+
+        // Suspended staff cannot access company routes or sign in
+        $this->actingAs($staff)
+            ->withSession(['active_company_id' => $tenantCompany->id])
+            ->get(route('dashboard'))
+            ->assertStatus(403);
+
+        auth()->logout();
+        $this->post('/login', [
+            'email' => 'tenant-staff@example.test',
+            'password' => 'AdminReset999!',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Reactivate staff
+        session(['active_company_id' => $tenantCompany->id]);
+        $this->actingAs($owner)
+            ->withSession(['active_company_id' => $tenantCompany->id])
+            ->get('/security/users')
+            ->assertOk();
+
+        \Livewire\Livewire::test(\App\Livewire\Security\UserRoleManager::class)
+            ->call('toggleUserActive', $staff->id)
+            ->assertOk();
+
+        $this->assertTrue((bool) DB::table('company_user')
+            ->where('company_id', $tenantCompany->id)
+            ->where('user_id', $staff->id)
+            ->value('is_active'));
+
+        // 3. Admin can freeze and reactivate a non-demo company (when currently on another company)
+        $baseCompany = app(CompanyCopyService::class)->createBlank([
+            'code' => 'BASEHQ',
+            'name' => 'Base HQ',
+        ], $owner);
+
+        session(['active_company_id' => $baseCompany->id]);
+        $this->actingAs($owner)
+            ->withSession(['active_company_id' => $baseCompany->id])
+            ->get('/companies')
+            ->assertOk();
+
+        \Livewire\Livewire::test(\App\Livewire\Company\CompanyManager::class)
+            ->call('toggleCompanyActive', $tenantCompany->id)
+            ->assertOk();
+
+        $this->assertFalse((bool) $tenantCompany->fresh()->is_active);
+
+        $this->actingAs($owner)
+            ->withSession(['active_company_id' => $baseCompany->id])
+            ->post(route('company.switch', $tenantCompany))
+            ->assertStatus(403);
+
+        \Livewire\Livewire::test(\App\Livewire\Company\CompanyManager::class)
+            ->call('toggleCompanyActive', $tenantCompany->id)
+            ->assertOk();
+
+        $this->assertTrue((bool) $tenantCompany->fresh()->is_active);
+    }
 }

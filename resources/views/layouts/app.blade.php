@@ -9,7 +9,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="h-full font-sans antialiased text-slate-900" x-data="{ sidebarOpen: false }">
+<body class="h-full font-sans antialiased text-slate-900" x-data="{ sidebarOpen: false, passwordModalOpen: {{ ($errors->has('current_password') || $errors->has('password')) ? 'true' : 'false' }} }">
 <div id="global-progress-bar" aria-hidden="true"></div>
 @php
     $activeCompany = app(\App\Modules\Company\Services\CompanyContext::class)->current();
@@ -243,13 +243,20 @@
         <div class="p-4 border-t border-slate-800 text-xs">
             <div class="font-medium text-white truncate">{{ $user?->name }}</div>
             <div class="text-slate-400 truncate">{{ $userRoles ?: 'No Role' }}</div>
-            <form method="POST" action="{{ route('logout') }}" class="mt-3">
-                @csrf
-                <button type="submit" class="w-full py-1.5 px-3 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition text-left flex items-center justify-between">
-                    <span>Sign Out</span>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+            <div class="mt-3 space-y-1.5">
+                <button type="button" @click="passwordModalOpen = true; sidebarOpen = false"
+                        class="w-full py-1.5 px-3 rounded-md bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition text-left flex items-center justify-between">
+                    <span>Change Password</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 </button>
-            </form>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="w-full py-1.5 px-3 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 transition text-left flex items-center justify-between">
+                        <span>Sign Out</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                    </button>
+                </form>
+            </div>
         </div>
     </aside>
 
@@ -370,6 +377,37 @@
 </nav>
 
 @include('partials.pwa-install-banner')
+
+<!-- Change Password Modal -->
+<div x-show="passwordModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+    <div @click.away="passwordModalOpen = false" class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+        <div class="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
+            <h3 class="font-bold text-sm">Change Your Password</h3>
+            <button type="button" @click="passwordModalOpen = false" class="text-slate-400 hover:text-white">✕</button>
+        </div>
+        <form method="POST" action="{{ route('account.password.update') }}" class="p-6 space-y-4 text-sm">
+            @csrf
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+                <input name="current_password" type="password" required class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                @error('current_password') <div class="text-xs text-rose-600 mt-1">{{ $message }}</div> @enderror
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (min 8 chars)</label>
+                <input name="password" type="password" required minlength="8" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                @error('password') <div class="text-xs text-rose-600 mt-1">{{ $message }}</div> @enderror
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                <input name="password_confirmation" type="password" required minlength="8" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="passwordModalOpen = false" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700">Cancel</button>
+                <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Update Password</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 @livewireScripts
 </body>
