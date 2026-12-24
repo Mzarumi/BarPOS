@@ -27,6 +27,7 @@ class CompanyModule implements PosModuleContract
             ['code' => 'company.create', 'name' => 'Create Blank Company', 'parent' => 'company', 'node_type' => 'action'],
             ['code' => 'company.edit', 'name' => 'Edit Company Details', 'parent' => 'company', 'node_type' => 'action'],
             ['code' => 'company.deactivate', 'name' => 'Deactivate Company', 'parent' => 'company', 'node_type' => 'action'],
+            ['code' => 'company.delete', 'name' => 'Delete Company', 'parent' => 'company', 'node_type' => 'action'],
             ['code' => 'company.copy', 'name' => 'Copy Company', 'parent' => 'company', 'node_type' => 'submodule'],
             ['code' => 'company.copy.blank', 'name' => 'Copy Blank Shell', 'parent' => 'company.copy', 'node_type' => 'action'],
             ['code' => 'company.copy.setup', 'name' => 'Copy Setup & Master Data Only', 'parent' => 'company.copy', 'node_type' => 'action'],

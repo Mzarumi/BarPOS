@@ -21,6 +21,16 @@ class CompanyManager extends Component
 
     public bool $showCopyModal = false;
 
+    public bool $showDeleteModal = false;
+
+    public ?int $deleteTargetId = null;
+
+    public string $deleteTargetCode = '';
+
+    public string $deleteTargetName = '';
+
+    public string $deleteConfirmCode = '';
+
     public string $newCode = '';
 
     public string $newName = '';
@@ -160,6 +170,69 @@ class CompanyManager extends Component
         $this->feedback = $next
             ? "Reactivated company [{$target->code} - {$target->name}]."
             : "Froze company [{$target->code} - {$target->name}]. Assigned users are blocked from signing in or switching to it.";
+    }
+
+    public function openDeleteModal(int $companyId, CompanyContext $companyContext): void
+    {
+        abort_unless(auth()->user()->hasPermission('company.delete'), 403);
+        $this->errorMessage = null;
+
+        $target = auth()->user()
+            ->companies()
+            ->wherePivot('is_active', true)
+            ->where('companies.id', $companyId)
+            ->firstOrFail();
+
+        if ($target->is_demo) {
+            $this->errorMessage = 'The CRONUS demo company cannot be deleted.';
+
+            return;
+        }
+
+        if ($target->id === $companyContext->id()) {
+            $this->errorMessage = "Switch to another company before deleting [{$target->code}].";
+
+            return;
+        }
+
+        $this->deleteTargetId = $target->id;
+        $this->deleteTargetCode = $target->code;
+        $this->deleteTargetName = $target->name;
+        $this->deleteConfirmCode = '';
+        $this->showDeleteModal = true;
+    }
+
+    public function confirmDeleteCompany(CompanyCopyService $copyService, CompanyContext $companyContext): void
+    {
+        abort_unless(auth()->user()->hasPermission('company.delete'), 403);
+        $this->errorMessage = null;
+
+        $target = auth()->user()
+            ->companies()
+            ->wherePivot('is_active', true)
+            ->where('companies.id', $this->deleteTargetId)
+            ->firstOrFail();
+
+        if ($target->is_demo || $target->id === $companyContext->id()) {
+            $this->errorMessage = 'This company cannot be deleted right now. Switch to another non-demo company first.';
+            $this->showDeleteModal = false;
+
+            return;
+        }
+
+        if (strtoupper(trim($this->deleteConfirmCode)) !== strtoupper($target->code)) {
+            $this->addError('deleteConfirmCode', "Type [{$target->code}] exactly to confirm permanent deletion.");
+
+            return;
+        }
+
+        $code = $target->code;
+        $name = $target->name;
+        $copyService->deleteCompany($target, auth()->user());
+
+        $this->showDeleteModal = false;
+        $this->reset(['deleteTargetId', 'deleteTargetCode', 'deleteTargetName', 'deleteConfirmCode']);
+        $this->feedback = "Permanently deleted company [{$code} - {$name}].";
     }
 
     public function render(CompanyContext $companyContext): View

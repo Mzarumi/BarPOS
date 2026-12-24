@@ -52,7 +52,10 @@ use App\Modules\Inventory\Models\ValueEntry;
 use App\Modules\Pos\Models\PosTable;
 use App\Modules\Security\Models\Role;
 use App\Modules\Security\Models\RolePermission;
+use App\Modules\Security\Services\PermissionResolver;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 
 class CompanyCopyService
@@ -790,6 +793,109 @@ class CompanyCopyService
         }
 
         return $map;
+    }
+
+    /**
+     * Permanently delete a non-demo company and all of its company-scoped ledgers, master records, and permissions
+     * in strict child-to-parent order so relational FK checks succeed across SQLite and MySQL.
+     */
+    public function deleteCompany(Company $company, User $actor): void
+    {
+        if ($company->is_demo) {
+            throw new InvalidArgumentException('The demo company cannot be deleted.');
+        }
+
+        $companyId = $company->id;
+
+        DB::transaction(function () use ($companyId): void {
+            $userIds = DB::table('company_user')
+                ->where('company_id', $companyId)
+                ->pluck('user_id');
+
+            $resolver = app(PermissionResolver::class);
+            foreach ($userIds as $userId) {
+                $resolver->forgetUserCache($companyId, (int) $userId);
+            }
+
+            DB::table('companies')->where('copied_from_company_id', $companyId)->update(['copied_from_company_id' => null]);
+
+            if (Schema::hasTable('audit_logs')) {
+                DB::table('audit_logs')->where('company_id', $companyId)->update(['company_id' => null]);
+            }
+
+            if (Schema::hasTable('item_categories')) {
+                DB::table('item_categories')->where('company_id', $companyId)->update(['parent_id' => null]);
+            }
+
+            $tables = [
+                'gl_item_ledger_relations',
+                'item_application_entries',
+                'value_entries',
+                'item_ledger_entries',
+                'gl_entries',
+                'bank_account_ledger_entries',
+                'customer_ledger_entries',
+                'vendor_ledger_entries',
+                'vat_entries',
+                'expense_vouchers',
+                'ecommerce_order_lines',
+                'ecommerce_orders',
+                'pos_payments',
+                'pos_sale_lines',
+                'pos_sales',
+                'pos_shifts',
+                'pos_tables',
+                'purchase_order_lines',
+                'purchase_orders',
+                'item_recipe_lines',
+                'item_recipes',
+                'gen_journal_lines',
+                'gen_journal_batches',
+                'gl_registers',
+                'item_variants',
+                'item_units_of_measure',
+                'items',
+                'item_categories',
+                'customers',
+                'vendors',
+                'bank_accounts',
+                'general_posting_setups',
+                'inventory_posting_setups',
+                'vat_posting_setups',
+                'customer_posting_groups',
+                'vendor_posting_groups',
+                'bank_account_posting_groups',
+                'gl_accounts',
+                'gen_bus_posting_groups',
+                'gen_prod_posting_groups',
+                'inventory_posting_groups',
+                'vat_bus_posting_groups',
+                'vat_prod_posting_groups',
+                'dimension_set_entries',
+                'dimension_sets',
+                'dimension_values',
+                'dimensions',
+                'locations',
+                'accounting_periods',
+                'no_series_lines',
+                'no_series',
+                'company_user_roles',
+                'role_permissions',
+                'roles',
+                'company_user',
+                'company_features',
+            ];
+
+            foreach ($tables as $table) {
+                if (Schema::hasTable($table)) {
+                    DB::table($table)->where('company_id', $companyId)->delete();
+                }
+            }
+
+            DB::table('companies')->where('id', $companyId)->delete();
+        });
+
+        Storage::disk('public')->deleteDirectory("products/company-{$companyId}");
     }
 
     private function attachUserWithRole(Company $company, User $user, Role $role): void

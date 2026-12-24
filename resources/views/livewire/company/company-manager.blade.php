@@ -80,6 +80,13 @@
                                 {{ $comp->is_active ? 'Freeze' : 'Reactivate' }}
                             </button>
                             @endperm
+
+                            @perm('company.delete')
+                            <button type="button" wire:click="openDeleteModal({{ $comp->id }})"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-rose-300 bg-rose-50/60 text-rose-700 hover:bg-rose-600 hover:text-white transition">
+                                Delete
+                            </button>
+                            @endperm
                         @endif
 
                         @perm('company.copy')
@@ -200,6 +207,35 @@
                         <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">
                             <span wire:loading.remove wire:target="executeCopy">Run Copy Engine</span>
                             <span wire:loading wire:target="executeCopy">Copying...</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
+    <!-- Delete Company Confirmation Modal -->
+    @if($showDeleteModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4">
+            <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+                <div class="px-6 py-4 bg-rose-700 text-white flex justify-between items-center">
+                    <h3 class="font-bold text-sm">Delete Company Permanently</h3>
+                    <button wire:click="$set('showDeleteModal', false)" class="text-rose-200 hover:text-white">✕</button>
+                </div>
+                <form wire:submit="confirmDeleteCompany" class="p-6 space-y-4 text-sm">
+                    <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed">
+                        This permanently deletes <strong>{{ $deleteTargetCode }} — {{ $deleteTargetName }}</strong> along with all its sales, inventory ledgers, expenses, G/L entries, and company roles. User logins remain intact but will be detached from this company.
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Type <span class="font-mono font-bold text-rose-700">{{ $deleteTargetCode }}</span> to confirm *</label>
+                        <input wire:model="deleteConfirmCode" type="text" placeholder="{{ $deleteTargetCode }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono uppercase">
+                        @error('deleteConfirmCode') <div class="text-xs text-rose-600 mt-1">{{ $message }}</div> @enderror
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" wire:click="$set('showDeleteModal', false)" class="px-4 py-2 rounded-lg border border-slate-200 text-slate-700">Cancel</button>
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700">
+                            <span wire:loading.remove wire:target="confirmDeleteCompany">Delete Permanently</span>
+                            <span wire:loading wire:target="confirmDeleteCompany">Deleting...</span>
                         </button>
                     </div>
                 </form>

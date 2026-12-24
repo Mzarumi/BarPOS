@@ -296,4 +296,57 @@ class Phase1UiSmokeTest extends TestCase
 
         $this->assertTrue((bool) $tenantCompany->fresh()->is_active);
     }
+
+    public function test_admin_can_delete_full_data_copied_company_safely_with_demo_protected(): void
+    {
+        if (DB::getDriverName() === 'sqlite') {
+            DB::statement('PRAGMA foreign_keys = ON;');
+        }
+
+        $cronus = Company::where('code', 'CRONUS')->firstOrFail();
+        $admin = User::where('email', 'admin@cronus.co.ke')->firstOrFail();
+
+        $fullCopy = app(CompanyCopyService::class)->copy(
+            $cronus,
+            ['code' => 'DELPOS', 'name' => 'Deletable Bar'],
+            CompanyCopyService::MODE_FULL_DATA,
+            $admin,
+        );
+
+        session(['active_company_id' => $cronus->id]);
+        $this->actingAs($admin)
+            ->withSession(['active_company_id' => $cronus->id])
+            ->get('/companies')
+            ->assertOk();
+
+        // Demo company cannot be deleted
+        \Livewire\Livewire::test(\App\Livewire\Company\CompanyManager::class)
+            ->call('openDeleteModal', $cronus->id)
+            ->assertOk()
+            ->assertSet('showDeleteModal', false);
+
+        // Wrong confirmation code is rejected and keeps company intact
+        \Livewire\Livewire::test(\App\Livewire\Company\CompanyManager::class)
+            ->call('openDeleteModal', $fullCopy->id)
+            ->assertOk()
+            ->assertSet('showDeleteModal', true)
+            ->set('deleteConfirmCode', 'WRONG')
+            ->call('confirmDeleteCompany')
+            ->assertHasErrors('deleteConfirmCode');
+
+        $this->assertDatabaseHas('companies', ['id' => $fullCopy->id]);
+
+        // Exact code deletes the copied company and all its ledgers cleanly
+        \Livewire\Livewire::test(\App\Livewire\Company\CompanyManager::class)
+            ->call('openDeleteModal', $fullCopy->id)
+            ->assertOk()
+            ->set('deleteConfirmCode', 'delpos')
+            ->call('confirmDeleteCompany')
+            ->assertOk()
+            ->assertHasNoErrors()
+            ->assertSet('showDeleteModal', false);
+
+        $this->assertDatabaseMissing('companies', ['id' => $fullCopy->id]);
+        $this->assertDatabaseHas('companies', ['id' => $cronus->id]);
+    }
 }
