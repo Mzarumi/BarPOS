@@ -25,7 +25,7 @@ class UserRoleManager extends Component
 
     public string $email = '';
 
-    public string $password = 'password';
+    public string $password = '';
 
     public ?int $initialRoleId = null;
 
@@ -33,8 +33,7 @@ class UserRoleManager extends Component
 
     public function openCreateModal(): void
     {
-        $this->reset(['name', 'email', 'initialRoleId']);
-        $this->password = 'password';
+        $this->reset(['name', 'email', 'password', 'initialRoleId']);
         $this->showCreateModal = true;
     }
 
@@ -54,9 +53,19 @@ class UserRoleManager extends Component
             ['name' => $this->name, 'password' => Hash::make($this->password)]
         );
 
+        $hasAnyDefault = DB::table('company_user')
+            ->where('user_id', $user->id)
+            ->where('is_default', true)
+            ->exists();
+
         DB::table('company_user')->updateOrInsert(
             ['company_id' => $company->id, 'user_id' => $user->id],
-            ['is_active' => true, 'created_at' => now(), 'updated_at' => now()]
+            [
+                'is_active' => true,
+                'is_default' => ! $hasAnyDefault,
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
         );
 
         if ($this->initialRoleId) {

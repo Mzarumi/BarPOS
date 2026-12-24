@@ -264,6 +264,10 @@
 
                 <!-- Company switcher -->
                 @if($activeCompany)
+                @php
+                    $canSwitchCompany = $user && $user->hasPermission('company.switch', $activeCompany) && $userCompanies->count() > 1;
+                @endphp
+                @if($canSwitchCompany)
                 <div class="relative" x-data="{ open: false }">
                     <button @click="open = !open" @click.away="open = false"
                             class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sm transition max-w-[260px] sm:max-w-none">
@@ -294,6 +298,14 @@
                         @endforeach
                     </div>
                 </div>
+                @else
+                <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-sm max-w-[260px] sm:max-w-none">
+                    <span class="font-semibold text-slate-800 truncate">{{ $activeCompany->name }}</span>
+                    @if($activeCompany->is_demo)
+                        <span class="shrink-0 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Demo</span>
+                    @endif
+                </div>
+                @endif
                 @endif
 
                 <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $activeCompany?->experience_tier === 'simple_pos' ? 'bg-sky-100 text-sky-800' : 'bg-indigo-100 text-indigo-800' }}">

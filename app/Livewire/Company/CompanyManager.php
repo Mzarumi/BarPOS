@@ -56,6 +56,10 @@ class CompanyManager extends Component
     public function openCopyModal(int $sourceCompanyId): void
     {
         $source = Company::findOrFail($sourceCompanyId);
+        abort_unless(
+            auth()->user()->companies()->wherePivot('is_active', true)->where('companies.id', $source->id)->exists(),
+            403
+        );
         $this->copySourceId = $source->id;
         $this->copyCode = '';
         $this->copyName = '';
@@ -106,6 +110,10 @@ class CompanyManager extends Component
         ]);
 
         $source = Company::findOrFail($this->copySourceId);
+        abort_unless(
+            auth()->user()->companies()->wherePivot('is_active', true)->where('companies.id', $source->id)->exists(),
+            403
+        );
         $copy = $copyService->copy($source, [
             'code' => strtoupper($this->copyCode),
             'name' => $this->copyName,
@@ -124,7 +132,10 @@ class CompanyManager extends Component
     public function render(CompanyContext $companyContext): View
     {
         $active = $companyContext->current();
-        $companies = Company::query()
+        $companies = auth()->user()
+            ->companies()
+            ->wherePivot('is_active', true)
+            ->where('companies.is_active', true)
             ->with('copiedFrom')
             ->orderByDesc('is_demo')
             ->orderBy('name')

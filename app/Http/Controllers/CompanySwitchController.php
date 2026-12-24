@@ -14,6 +14,11 @@ class CompanySwitchController extends Controller
     public function __invoke(Request $request, Company $company, CompanyContext $companyContext): RedirectResponse
     {
         $user = $request->user();
+        $currentCompany = $companyContext->current();
+
+        if (! $currentCompany || ! $user->hasPermission('company.switch', $currentCompany)) {
+            abort(403, 'You do not have permission to switch companies.');
+        }
 
         $belongsToCompany = $user->companies()
             ->wherePivot('is_active', true)

@@ -50,13 +50,18 @@
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <form method="POST" action="{{ route('company.switch', $comp) }}">
-                        @csrf
-                        <button type="submit" {{ $comp->id === $activeCompany?->id ? 'disabled' : '' }}
-                                class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ $comp->id === $activeCompany?->id ? 'bg-slate-100 text-slate-400 cursor-default' : 'bg-slate-900 text-white hover:bg-slate-700' }}">
-                            {{ $comp->id === $activeCompany?->id ? 'Current' : 'Switch To' }}
-                        </button>
-                    </form>
+                    @if($comp->id === $activeCompany?->id)
+                        <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-500">Current</span>
+                    @elseif(auth()->user()->hasPermission('company.switch'))
+                        <form method="POST" action="{{ route('company.switch', $comp) }}">
+                            @csrf
+                            <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-700">
+                                Switch To
+                            </button>
+                        </form>
+                    @else
+                        <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-400">Locked</span>
+                    @endif
 
                     @perm('company.copy')
                     <button wire:click="openCopyModal({{ $comp->id }})"

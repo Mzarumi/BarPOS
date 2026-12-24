@@ -106,24 +106,20 @@ class CronusCompanySeeder extends Seeder
             }
         };
 
-        // OWNER: everything except deleting system roles/deactivating company
-        foreach (['core', 'company', 'security', 'accounting', 'inventory', 'pos', 'purchasing', 'payments', 'reporting'] as $mod) {
+        // OWNER: full company operations & user management inside assigned company (locked from creating/switching companies by default)
+        foreach (['core', 'security', 'accounting', 'inventory', 'pos', 'purchasing', 'payments', 'reporting'] as $mod) {
             $grant($ownerRole, $mod, 'allow');
         }
         $grant($ownerRole, 'pos.sales.discount.apply', 'allow', ['max_percent' => 100]);
-        $grant($ownerRole, 'company.deactivate', 'deny');
 
-        // ACCOUNTANT: full accounting + read-only inventory + reporting
-        $grant($accountantRole, 'company.list');
-        $grant($accountantRole, 'company.switch');
+        // ACCOUNTANT: full accounting + read-only inventory + reporting (fixed to assigned company)
         $grant($accountantRole, 'accounting');
         $grant($accountantRole, 'inventory.items.view');
         $grant($accountantRole, 'inventory.ledger');
         $grant($accountantRole, 'reporting');
         $grant($accountantRole, 'core.audit_log.view');
 
-        // BAR_MANAGER
-        $grant($managerRole, 'company.switch');
+        // BAR_MANAGER (fixed to assigned company)
         $grant($managerRole, 'inventory');
         $grant($managerRole, 'pos');
         $grant($managerRole, 'pos.sales.discount.apply', 'allow', ['max_percent' => 30]);

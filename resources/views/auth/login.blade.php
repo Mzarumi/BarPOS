@@ -33,7 +33,7 @@
 
             <div>
                 <label for="email" class="block text-sm font-medium text-slate-700 mb-1">Email Address</label>
-                <input id="email" name="email" type="email" value="{{ old('email', 'admin@cronus.co.ke') }}" required autofocus
+                <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="you@company.com" required autofocus
                        class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none">
             </div>
 
@@ -48,25 +48,12 @@
                     <input type="checkbox" name="remember" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                     Remember me
                 </label>
-                @if($demoCompany)
-                    <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">CRONUS Demo Ready</span>
-                @endif
             </div>
 
             <button type="submit"
                     class="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow transition">
                 Sign In to Workspace
             </button>
-
-            <div class="pt-4 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
-                <div class="font-semibold text-slate-800">CRONUS Demo Accounts (password: <code class="font-mono bg-slate-100 px-1 rounded">password</code>)</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] font-mono text-slate-500">
-                    <div>admin@cronus.co.ke (Super)</div>
-                    <div>owner@cronus.co.ke (Owner)</div>
-                    <div>accountant@cronus.co.ke</div>
-                    <div>cashier@cronus.co.ke</div>
-                </div>
-            </div>
         </form>
     </div>
     @include('partials.pwa-install-banner')
