@@ -11,9 +11,11 @@ use App\Modules\Security\Models\Permission;
 use App\Modules\Security\Models\Role;
 use App\Modules\Security\Services\PermissionResolver;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class Phase1UiSmokeTest extends TestCase
@@ -348,5 +350,41 @@ class Phase1UiSmokeTest extends TestCase
 
         $this->assertDatabaseMissing('companies', ['id' => $fullCopy->id]);
         $this->assertDatabaseHas('companies', ['id' => $cronus->id]);
+    }
+
+    public function test_guest_can_request_and_complete_email_password_reset(): void
+    {
+        Notification::fake();
+
+        $this->get('/login')->assertOk()->assertSee('Forgot password?');
+        $this->get('/forgot-password')->assertOk()->assertSee('Email Password Reset Link');
+
+        $this->post('/forgot-password', ['email' => $this->admin->email])
+            ->assertRedirect()
+            ->assertSessionHas('status');
+
+        $capturedToken = null;
+        Notification::assertSentTo($this->admin, ResetPassword::class, function (ResetPassword $notification) use (&$capturedToken): bool {
+            $capturedToken = $notification->token;
+
+            return true;
+        });
+
+        $this->assertNotNull($capturedToken);
+
+        $this->get('/reset-password/'.$capturedToken.'?email='.urlencode($this->admin->email))
+            ->assertOk()
+            ->assertSee('Save New Password');
+
+        $this->post('/reset-password', [
+            'token' => $capturedToken,
+            'email' => $this->admin->email,
+            'password' => 'RecoveredPass123!',
+            'password_confirmation' => 'RecoveredPass123!',
+        ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status');
+
+        $this->assertTrue(Hash::check('RecoveredPass123!', $this->admin->fresh()->password));
     }
 }

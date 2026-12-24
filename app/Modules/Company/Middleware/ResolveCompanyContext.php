@@ -43,7 +43,7 @@ class ResolveCompanyContext
 
             if ($company) {
                 $request->session()->put('active_company_id', $company->id);
-            } elseif (! $request->is('login', 'logout', 'up') && ! $request->routeIs('login', 'logout')) {
+            } elseif (! $request->is('login', 'logout', 'forgot-password', 'reset-password', 'reset-password/*', 'up') && ! $request->routeIs('login', 'logout', 'password.*')) {
                 abort(403, 'Your account or assigned company is currently suspended or inactive.');
             }
         } else {

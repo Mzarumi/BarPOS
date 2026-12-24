@@ -25,6 +25,12 @@
         <form method="POST" action="{{ route('login.attempt') }}" class="p-8 space-y-5">
             @csrf
 
+            @if(session('status'))
+                <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+                    {{ session('status') }}
+                </div>
+            @endif
+
             @if($errors->any())
                 <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
                     {{ $errors->first() }}
@@ -48,6 +54,9 @@
                     <input type="checkbox" name="remember" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                     Remember me
                 </label>
+                <a href="{{ route('password.request') }}" class="font-semibold text-emerald-700 hover:underline">
+                    Forgot password?
+                </a>
             </div>
 
             <button type="submit"
